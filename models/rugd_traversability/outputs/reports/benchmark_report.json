@@ -1,0 +1,14 @@
+{
+  "device": "cuda",
+  "device_name": "NVIDIA A100-SXM4-40GB MIG 1g.5gb",
+  "input_resolution": [
+    480,
+    640
+  ],
+  "parameter_count": 1102499,
+  "model_size_mb": 4.21,
+  "avg_latency_ms": 6.04,
+  "p50_latency_ms": 5.91,
+  "p95_latency_ms": 6.62,
+  "fps": 165.65
+}

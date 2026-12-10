@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
 source /opt/ros/jazzy/setup.bash
-source /mnt/c/Users/shres/Desktop/SIH2026/ros2_ws/install/setup.bash
+if [ -f "$REPO_ROOT/ros2_ws/install/setup.bash" ]; then
+    source "$REPO_ROOT/ros2_ws/install/setup.bash"
+fi
 
 echo "=== M2 TEST: Starting Gazebo & ROS-GZ Bridge ==="
 
 # 1. Start Gazebo Sim
-gz sim -s -r /mnt/c/Users/shres/Desktop/SIH2026/simulation/worlds/demo_outdoor.sdf &
+gz sim -s -r "$REPO_ROOT/simulation/worlds/demo_outdoor.sdf" &
 GZ_PID=$!
 
 sleep 3
 
 # 2. Start Parameter Bridge
-ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=/mnt/c/Users/shres/Desktop/SIH2026/simulation/config/bridge_params.yaml &
+ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:="$REPO_ROOT/simulation/config/bridge_params.yaml" &
 BRIDGE_PID=$!
 
 cleanup() {

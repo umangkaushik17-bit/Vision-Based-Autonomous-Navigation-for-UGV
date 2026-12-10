@@ -1,18 +1,18 @@
 # Autonomous UGV 100m Corridor Benchmark Report
 
-**Execution Date:** 2026-10-05 10:04:24
+**Execution Date:** 2026-12-01 18:40:33
 
 ## 1. Executive Performance Metrics
 
 | Metric | Value | Units |
 | :--- | :--- | :--- |
 | **Mission Status** | `SUCCESS` | - |
-| **Total Mission Time** | **107.80** | s |
-| **Total Distance Traveled** | **106.25** | m |
-| **Average Linear Speed** | 0.99 | m/s |
-| **Maximum Linear Speed** | 1.02 | m/s |
-| **Average Angular Speed** | 0.092 | rad/s |
-| **Min Dynamic Obstacle Clearance** | **2.06** | m |
+| **Total Mission Time** | **209.58** | s |
+| **Total Distance Traveled** | **112.90** | m |
+| **Average Linear Speed** | 0.54 | m/s |
+| **Maximum Linear Speed** | 0.61 | m/s |
+| **Average Angular Speed** | 0.074 | rad/s |
+| **Min Dynamic Obstacle Clearance** | **1.30** | m |
 | **Dynamic Obstacles Evaluated** | 5 (W1, W2, W3, W4, W5) | units |
 | **Total Collision Count** | **0** | incidents |
 
@@ -20,11 +20,11 @@
 
 | Waypoint ID | Split Time (s) | Cumulative Dist (m) | Coordinate (x, y) |
 | :--- | :--- | :--- | :--- |
-| **W1** | 20.92 | 20.18 | `(19.43, -0.56)` |
-| **W2** | 42.32 | 41.38 | `(39.18, 5.88)` |
-| **W3** | 65.62 | 64.53 | `(59.21, -3.76)` |
-| **W4** | 86.98 | 85.72 | `(79.24, 2.69)` |
-| **W5** | 107.80 | 106.25 | `(99.38, 0.04)` |
+| **W1** | 34.20 | 19.17 | `(19.17, 0.02)` |
+| **W2** | 82.98 | 44.00 | `(39.28, 5.61)` |
+| **W3** | 123.08 | 66.46 | `(59.26, -3.63)` |
+| **W4** | 163.08 | 89.13 | `(79.42, 2.46)` |
+| **W5** | 209.58 | 112.90 | `(99.36, 0.20)` |
 
 ## 3. Dynamic Obstacle Trajectory & Corridor Layout
 
@@ -38,10 +38,11 @@
 
 ```json
 {
-  "PROCEED": 410,
-  "AVOID": 613,
+  "PROCEED": 1011,
+  "AVOID": 1008,
   "WAIT": 0,
-  "STOP": 0,
-  "EMERGENCY_STOP": 0
+  "STOP": 6,
+  "EMERGENCY_STOP": 0,
+  "RECOVERY_REVERSE": 64
 }
 ```

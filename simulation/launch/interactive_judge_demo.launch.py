@@ -62,7 +62,11 @@ def generate_launch_description() -> LaunchDescription:
     if not display_val:
         display_val = ":0"
 
-    xdg_runtime = "/run/user/1000" if os.path.isdir("/run/user/1000") else os.environ.get("XDG_RUNTIME_DIR", "/mnt/wslg/runtime-dir")
+    uid_runtime = f"/run/user/{os.getuid()}" if hasattr(os, "getuid") else "/run/user/1000"
+    xdg_runtime = (
+        os.environ.get("XDG_RUNTIME_DIR")
+        or (uid_runtime if os.path.isdir(uid_runtime) else "/mnt/wslg/runtime-dir")
+    )
     resource_path = f"{pkg_dir}/worlds:{pkg_dir}/models:{os.environ.get('GZ_SIM_RESOURCE_PATH', '')}"
 
     gui_env = {

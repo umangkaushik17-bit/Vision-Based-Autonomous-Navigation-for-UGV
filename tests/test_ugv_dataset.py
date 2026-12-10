@@ -27,8 +27,15 @@ def test_outdoor_augmentations():
     assert mask_tr.shape == (240, 320)
 
 def test_dataloader_streaming():
-    # Use existing compiled manifest
+    # Use existing compiled manifest when local dataset images exist on disk
+    from pathlib import Path
+    from ai.datasets.split_manager import SplitManager
+
     manifest_path = "data/manifests/dataset_manifest.json"
+    samples = SplitManager(manifest_path).load_manifest()
+    if not samples or not Path(samples[0].image_path).exists():
+        pytest.skip("Processed training dataset not downloaded on this machine")
+
     loader = create_dataloader(
         split="train",
         manifest_path=manifest_path,

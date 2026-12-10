@@ -1,0 +1,69 @@
+{
+  "model_id": "rugd_traversability_v1",
+  "model_name": "RUGD-Trained Traversability Baseline",
+  "source_archive": "gpu_results.zip",
+  "source_archive_sha256": "75d8b2bab48115618a1abafbfb20b2c468aabe7537b09927b19aad975080e526",
+  "imported_at": "1788429190.2139745",
+  "target_directory": "models\\rugd_traversability",
+  "total_files": 7,
+  "checkpoints": [
+    {
+      "name": "best.pt",
+      "relative_path": "outputs\\checkpoints\\best.pt",
+      "size_bytes": 4549086,
+      "format": "pt",
+      "sha256": "a49d4222a208b0d79aa2a1df9c8d28c5f31809955bd0a85336fc92d5e849cd91"
+    },
+    {
+      "name": "latest.pt",
+      "relative_path": "outputs\\checkpoints\\latest.pt",
+      "size_bytes": 13517655,
+      "format": "pt",
+      "sha256": "6c700d47f9f3523bb64417c5e9270f2f1b8080809b2a38f63b24fa283391eac8"
+    },
+    {
+      "name": "traversability_model.onnx",
+      "relative_path": "outputs\\exports\\traversability_model.onnx",
+      "size_bytes": 4426805,
+      "format": "onnx",
+      "sha256": "0ec992665be7d1cd4a8d5911f0dad1cb933b506699a7cee7e2b754691107752f"
+    },
+    {
+      "name": "traversability_model.pt",
+      "relative_path": "outputs\\exports\\traversability_model.pt",
+      "size_bytes": 4882206,
+      "format": "pt",
+      "sha256": "07bbd200f36ae551153b9bfbb44f289314cfdad2f5fd8671956a4a419e6746fe"
+    }
+  ],
+  "primary_checkpoint": {
+    "name": "best.pt",
+    "relative_path": "outputs\\checkpoints\\best.pt",
+    "size_bytes": 4549086,
+    "format": "pt",
+    "sha256": "a49d4222a208b0d79aa2a1df9c8d28c5f31809955bd0a85336fc92d5e849cd91"
+  },
+  "configs": [
+    "outputs\\reports\\benchmark_report.json",
+    "outputs\\reports\\evaluation_report.json",
+    "outputs\\reports\\training_report.json"
+  ],
+  "input_specification": {
+    "color_space": "RGB",
+    "expected_shape": [
+      480,
+      640,
+      3
+    ],
+    "normalization": "ImageNet (mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])"
+  },
+  "output_specification": {
+    "classes": [
+      "SAFE",
+      "UNKNOWN",
+      "UNSAFE"
+    ],
+    "drivable_class_index": 0,
+    "probability_range": "[0.0, 1.0]"
+  }
+}

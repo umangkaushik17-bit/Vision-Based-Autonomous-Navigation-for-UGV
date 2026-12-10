@@ -281,3 +281,68 @@ def test_prototype_presentation_launch_supports_uneven_world_and_2_5d_args():
     assert str(declared_args["enable_2_5d_terrain"]).lower() == "true"
     assert "terrain_world_mode" in declared_args
     assert str(declared_args["terrain_world_mode"]).lower() == "uneven_100m"
+
+
+def test_non_monotonic_and_zero_timestamp_odometry_resilience():
+    """Verify InteractiveUGVNavigationNode handles t=0.0, minor out-of-order odom, and sim resets without crashing."""
+    node = InteractiveUGVNavigationNode(
+        parameter_overrides={
+            "enable_2_5d_terrain": True,
+            "terrain_world_mode": "uneven_100m",
+            "enable_visualization_adapter": False,
+        },
+        skip_dense_predictor=True,
+    )
+
+    # 1. Initial odom at t = 0.0 must NOT poison tracker with wall-clock time.time()
+    node._on_ugv_odom(_make_odom_msg(x=0.0, y=0.0, yaw=0.0, vx=0.2, timestamp_s=0.0))
+    assert node.odom_received is True
+    assert node.last_odom_time == 0.0
+    node._control_loop()
+    assert node._last_control_time_s == 0.0
+
+    # Feed dynamic obstacle detection so MultiFrameTracker initializes KalmanTrackFilter
+    node.dynamic_obstacles["dynamic_obs_w1"].update({"x": 5.0, "y": 0.2, "yaw": 3.14, "received": True})
+    node._on_ugv_odom(_make_odom_msg(x=0.1, y=0.0, yaw=0.0, vx=0.4, timestamp_s=22.38))
+    node._control_loop()
+    assert node._last_control_time_s == pytest.approx(22.38)
+
+    # 2. Minor backward jump (22.38 -> 22.18) must be ignored cleanly without crashing KalmanTrackFilter
+    node._on_ugv_odom(_make_odom_msg(x=0.08, y=0.0, yaw=0.0, vx=0.4, timestamp_s=22.18))
+    assert node.last_odom_time == pytest.approx(22.38)
+    node._control_loop()
+    node._dispatch_cmd_vel_loop()
+
+    # 3. Large backward jump (22.38 -> 0.50, sim world reset) must reset temporal trackers and continue cleanly
+    node._on_ugv_odom(_make_odom_msg(x=0.0, y=0.0, yaw=0.0, vx=0.1, timestamp_s=0.50))
+    assert node.last_odom_time == pytest.approx(0.50)
+    node._control_loop()
+    assert node._last_control_time_s == pytest.approx(0.50)
+
+
+def test_sdf_rotated_terrain_footprint_and_w2_clearance():
+    """Verify 2.5D heightfield matches rotated SDF embankment/boulder footprints and W2 clears y >= 0.09."""
+    node = InteractiveUGVNavigationNode(
+        parameter_overrides={
+            "enable_2_5d_terrain": True,
+            "terrain_world_mode": "uneven_100m",
+            "enable_visualization_adapter": False,
+        },
+        skip_dense_predictor=True,
+    )
+    wmap = node.world_map
+
+    # 1. Rotated steep_embankment_32deg south corner extends down to y ~ 0.09..0.50 (previously unmapped)
+    r_south, c_south = wmap.world_to_grid(29.2, 0.35)
+    assert bool(wmap.obstacle[r_south, c_south]) is True
+    assert wmap.cost[r_south, c_south] == pytest.approx(1.0)
+
+    # 2. Second boulder link step_boulder_2 rim near (67.0, -0.6) / (66.8, 0.1) is represented
+    rim_cells = [wmap.obstacle[wmap.world_to_grid(px, py)] for px, py in ((67.0, -1.2), (68.0, -0.6), (67.5, -1.3))]
+    assert any(bool(v) for v in rim_cells)
+
+    # 3. Preplanned W2 path must pass clear south of steep_embankment_32deg (never grazing y ~ 0.0)
+    w2_xy = node.preplanned_segments["W2"].interpolate(step_m=0.10).waypoints_xy
+    emb_sector = w2_xy[(w2_xy[:, 0] >= 28.2) & (w2_xy[:, 0] <= 31.0)]
+    assert len(emb_sector) > 0
+    assert float(np.max(emb_sector[:, 1])) <= -0.35

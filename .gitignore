@@ -48,7 +48,9 @@ env/
 /data/processed/
 /data/benchmark_test/
 /datasets/
-/models/
+/models/*
+!/models/rugd_traversability/
+/models/rugd_traversability/outputs/checkpoints/latest.pt
 /artifacts/
 /references/
 /rellis3d_gpu_ready/checkpoints/
@@ -90,6 +92,8 @@ ros2_ws/log/
 htmlcov/
 .vscode/
 .idea/
+.codex-finalizer/
+/tmp/
 *.swp
 *.swo
 *.log

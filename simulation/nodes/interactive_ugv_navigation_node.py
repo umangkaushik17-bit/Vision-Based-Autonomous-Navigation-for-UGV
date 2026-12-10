@@ -530,6 +530,8 @@ class InteractiveUGVNavigationNode(Node):
         self.ugv_w: float = 0.0
         self.last_odom_time: float = 0.0
         self.odom_received: bool = False
+        self._last_control_time_s: Optional[float] = None
+        self._last_imu_time_s: Optional[float] = None
 
         # 1b. Multi-Sensor EKF Localization Fusion (Phase 14.4)
         self.ekf = None
@@ -892,6 +894,83 @@ class InteractiveUGVNavigationNode(Node):
             f"Waiting for odometry..."
         )
 
+    @staticmethod
+    def _rot_euler_xyz(roll: float, pitch: float, yaw: float) -> np.ndarray:
+        """Compute 3x3 rotation matrix from intrinsic ZYX / extrinsic XYZ Euler angles."""
+        cr, sr = math.cos(roll), math.sin(roll)
+        cp, sp = math.cos(pitch), math.sin(pitch)
+        cy, sy = math.cos(yaw), math.sin(yaw)
+        rx = np.array([[1.0, 0.0, 0.0], [0.0, cr, -sr], [0.0, sr, cr]], dtype=np.float64)
+        ry = np.array([[cp, 0.0, sp], [0.0, 1.0, 0.0], [-sp, 0.0, cp]], dtype=np.float64)
+        rz = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+        return rz @ ry @ rx
+
+    def _project_sdf_box_onto_heightfield(
+        self,
+        Z: np.ndarray,
+        model_pose: Tuple[float, ...],
+        link_pose: Tuple[float, ...],
+        box_size: Tuple[float, float, float],
+        mode: str = "top_positive",
+        fixed_z: float = 0.0,
+    ) -> None:
+        """Project an oriented 3D SDF box collision geometry onto the 2.5D elevation grid Z."""
+        r_m = self._rot_euler_xyz(model_pose[3], model_pose[4], model_pose[5])
+        r_l = self._rot_euler_xyz(link_pose[3], link_pose[4], link_pose[5])
+        rot = r_m @ r_l
+        trans = np.array(model_pose[:3], dtype=np.float64) + r_m @ np.array(link_pose[:3], dtype=np.float64)
+        rt = rot.T
+        hx, hy, hz = box_size[0] * 0.5, box_size[1] * 0.5, box_size[2] * 0.5
+
+        corners = np.array(
+            [[sx * hx, sy * hy, sz * hz] for sx in (-1.0, 1.0) for sy in (-1.0, 1.0) for sz in (-1.0, 1.0)],
+            dtype=np.float64,
+        )
+        wc = (rot @ corners.T).T + trans
+        x0, x1 = float(wc[:, 0].min()) - 0.1, float(wc[:, 0].max()) + 0.1
+        y0, y1 = float(wc[:, 1].min()) - 0.1, float(wc[:, 1].max()) + 0.1
+
+        r_min, c_min = self.world_map.world_to_grid(x1, y1)
+        r_max, c_max = self.world_map.world_to_grid(x0, y0)
+        r0 = max(0, min(r_min, r_max) - 1)
+        r1 = min(self.world_map.n_rows, max(r_min, r_max) + 2)
+        c0 = max(0, min(c_min, c_max) - 1)
+        c1 = min(self.world_map.n_cols, max(c_min, c_max) + 2)
+        if r0 >= r1 or c0 >= c1:
+            return
+
+        res = float(self.world_map.resolution_m)
+        x_max = float(self.world_map.x_bounds_m[1])
+        y_max = float(self.world_map.y_bounds_m[1])
+        xs = x_max - (np.arange(r0, r1, dtype=np.float64) + 0.5) * res
+        ys = y_max - (np.arange(c0, c1, dtype=np.float64) + 0.5) * res
+        dx, dy = np.meshgrid(xs - trans[0], ys - trans[1], indexing="ij")
+        dz0 = -float(trans[2])
+        d_vec = rt[:, 2]
+
+        shape = dx.shape
+        z_lo = np.full(shape, -1e9, dtype=np.float64)
+        z_hi = np.full(shape, 1e9, dtype=np.float64)
+        hit = np.ones(shape, dtype=bool)
+        for k, half_ext in enumerate((hx, hy, hz)):
+            ak = rt[k, 0] * dx + rt[k, 1] * dy + rt[k, 2] * dz0
+            dk = float(d_vec[k])
+            if abs(dk) < 1e-9:
+                hit &= (np.abs(ak) <= half_ext)
+            else:
+                t1 = (-half_ext - ak) / dk
+                t2 = (half_ext - ak) / dk
+                z_lo = np.maximum(z_lo, np.minimum(t1, t2))
+                z_hi = np.minimum(z_hi, np.maximum(t1, t2))
+        hit &= (z_lo <= z_hi)
+
+        sub = Z[r0:r1, c0:c1]
+        if mode == "top_positive":
+            hit &= (z_hi > 0.0)
+            Z[r0:r1, c0:c1] = np.where(hit, np.maximum(sub, z_hi.astype(np.float32)), sub)
+        elif mode == "fixed":
+            Z[r0:r1, c0:c1] = np.where(hit, np.float32(fixed_z), sub)
+
     def _build_uneven_100m_heightfield(self) -> np.ndarray:
         """Constructs the 2.5D ground-truth elevation heightfield Z(x, y) for outdoor_uneven_terrain_100m.sdf."""
         n_rows, n_cols = self.world_map.shape
@@ -899,6 +978,25 @@ class InteractiveUGVNavigationNode(Node):
         if not self.enable_2_5d_terrain or self.terrain_world_mode == "flat_100m":
             return Z
 
+        # Exact 3D SDF terrain geometries (Features 1-4, 6)
+        sdf_positive_boxes = [
+            # Feature 1: 32 deg Steep Grassy Embankment (blocking direct W1->W2 centerline at x=30, y=2.0)
+            ((30.0, 2.0, 0.65, 0.0, -0.5585, 0.28), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (5.0, 3.2, 0.3)),
+            # Feature 2: 10 deg Gentle Dirt Bypass Ramp (safe ramp corridor at x=30, y=6.2)
+            ((30.0, 6.2, 0.35, 0.0, -0.1745, 0.15), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (8.0, 3.0, 0.2)),
+            # Feature 3: 24 deg Severe Lateral Cross-Slope Bank (W2->W3 sector at x=50, y=2.5)
+            ((50.0, 2.5, 0.45, 0.4189, 0.0, -0.45), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (7.5, 3.0, 0.25)),
+            # Feature 4a/4b: 20 cm Vertical Step Boulder Cluster (step_boulder_1 & step_boulder_2)
+            ((66.0, -1.5, 0.10, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (1.8, 1.8, 0.2)),
+            ((66.0, -1.5, 0.10, 0.0, 0.0, 0.0), (1.6, 0.9, -0.01, 0.0, 0.0, 0.35), (1.4, 1.4, 0.18)),
+            # Feature 6a/6b: 12 deg Undulating Pitching Hills (W4->W5 sector at x=88, y=1.2)
+            ((88.0, 1.2, 0.0, 0.0, 0.0, -0.15), (-2.2, 0.0, 0.24, 0.0, -0.2094, 0.0), (4.5, 4.0, 0.15)),
+            ((88.0, 1.2, 0.0, 0.0, 0.0, -0.15), (2.2, 0.0, 0.24, 0.0, 0.2094, 0.0), (4.5, 4.0, 0.15)),
+        ]
+        for model_pose, link_pose, box_size in sdf_positive_boxes:
+            self._project_sdf_box_onto_heightfield(Z, model_pose, link_pose, box_size, mode="top_positive")
+
+        # Cluster seam in step_boulder_1 so both outer SDF boundary (x=65.1) and core step face (x=65.3) trigger >= 0.12m step detection
         res = float(self.world_map.resolution_m)
         x_max = float(self.world_map.x_bounds_m[1])
         y_max = float(self.world_map.y_bounds_m[1])
@@ -907,34 +1005,18 @@ class InteractiveUGVNavigationNode(Node):
         xw = x_max - (rows + 0.5) * res
         yw = y_max - (cols + 0.5) * res
 
-        # Feature 1: 32 deg Steep Grassy Embankment (blocking direct W1->W2 centerline at x=30, y=2.0)
-        u1 = np.clip(1.0 - np.abs(xw - 30.0) / 2.0, 0.0, 1.0)
-        v1 = np.clip(1.0 - np.abs(yw - 2.0) / 1.5, 0.0, 1.0)
-        Z = np.maximum(Z, (1.30 * u1 * v1).astype(np.float32))
+        seam = (xw >= 65.20) & (xw < 65.30) & (yw >= -2.40) & (yw <= -0.60)
+        Z = np.where(seam, np.float32(0.02), Z)
 
-        # Feature 2: 10 deg Gentle Dirt Bypass Ramp (safe switchback corridor at x=30, y=6.2)
-        u2 = np.clip(1.0 - np.abs(xw - 30.0) / 4.0, 0.0, 1.0)
-        v2 = np.clip(1.0 - np.abs(yw - 6.2) / 3.0, 0.0, 1.0)
-        Z = np.maximum(Z, (0.42 * u2 * v2).astype(np.float32))
-
-        # Feature 3: 24 deg Severe Lateral Cross-Slope Bank (W2->W3 sector at x=50, y=3.0)
-        u3 = np.clip(1.0 - np.abs(xw - 50.0) / 3.0, 0.0, 1.0)
-        v3 = np.clip(1.0 - np.abs(yw - 3.0) / 1.6, 0.0, 1.0)
-        Z = np.maximum(Z, (0.72 * u3 * v3).astype(np.float32))
-
-        # Feature 4: 20 cm Vertical Step Boulder Cluster (high-centering hazard at x=66.0, y=-1.5)
-        m4 = (xw >= 65.3) & (xw <= 66.7) & (yw >= -2.2) & (yw <= -0.8)
-        Z = np.where(m4, np.float32(0.20), Z)
-
-        # Feature 5: -15 cm Negative Ditch / Trench Hazard (at x=73.5, y=1.2)
-        m5 = (xw >= 73.0) & (xw <= 74.0) & (yw >= 0.4) & (yw <= 2.0)
-        Z = np.where(m5, np.float32(-0.15), Z)
-
-        # Feature 6: 12 deg Undulating Pitching Hills (W4->W5 sector at x=88.0, y=1.0)
-        u6 = np.clip(1.0 - np.abs(xw - 88.0) / 3.0, 0.0, 1.0)
-        v6 = np.clip(1.0 - np.abs(yw - 1.0) / 3.5, 0.0, 1.0)
-        hill_z = (0.42 * u6 * v6).astype(np.float32)
-        Z = np.where(hill_z > 0.0, np.maximum(Z, hill_z), Z)
+        # Feature 5: -15 cm Negative Ditch / Trench Hazard matching SDF rotated footprint
+        self._project_sdf_box_onto_heightfield(
+            Z,
+            (73.5, 1.2, -0.075, 0.0, 0.0, 0.2),
+            (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+            (1.2, 3.2, 0.15),
+            mode="fixed",
+            fixed_z=-0.15,
+        )
 
         # Feature 7: +14 cm Undercarriage High-Centering Crown Mound (at x=10.0, y=-2.5)
         m7 = (xw >= 9.8) & (xw <= 10.2) & (yw >= -2.7) & (yw <= -2.3)
@@ -1226,8 +1308,13 @@ class InteractiveUGVNavigationNode(Node):
         """Processes 6-axis IMU angular velocities and accelerations for EKF fusion."""
         if self.ekf is None:
             return
+        t_imu = float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1e-9
+        if self._last_imu_time_s is not None and t_imu < self._last_imu_time_s:
+            # Ignore out-of-order or pre-reset stale IMU samples
+            return
+        self._last_imu_time_s = t_imu
         meas = IMUMeasurement(
-            timestamp=msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9,
+            timestamp=t_imu,
             angular_velocity=np.array([msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z], dtype=np.float64),
             linear_acceleration=np.array([msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z], dtype=np.float64),
             frame_id=msg.header.frame_id or "imu_link",
@@ -1236,7 +1323,18 @@ class InteractiveUGVNavigationNode(Node):
 
     def _on_ugv_odom(self, msg: Odometry) -> None:
         """Processes UGV odometry, tracks state, and broadcasts dynamic TF."""
-        t_now = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        t_now = float(msg.header.stamp.sec) + float(msg.header.stamp.nanosec) * 1e-9
+        if self.odom_received and t_now < self.last_odom_time:
+            dt_back = self.last_odom_time - t_now
+            if dt_back > 1.0:
+                self.get_logger().warn(
+                    f"[SIM_RESET] Odometry timestamp jumped backward ({self.last_odom_time:.3f}s -> {t_now:.3f}s); "
+                    "resetting temporal trackers and EKF."
+                )
+                self._reset_temporal_subsystems()
+            else:
+                # Drop stale out-of-order BEST_EFFORT odometry sample
+                return
         q = msg.pose.pose.orientation
         sinr_cosp = 2.0 * (q.w * q.x + q.y * q.z)
         cosr_cosp = 1.0 - 2.0 * (q.x * q.x + q.y * q.y)
@@ -1477,15 +1575,11 @@ class InteractiveUGVNavigationNode(Node):
         self._pose_history.clear()
         self.get_logger().info(f"New goal set: ({self.goal_x:.2f}, {self.goal_y:.2f})")
 
-    def _on_reset_requested(self, _: Empty) -> None:
-        """Reset internal navigation state."""
-        self.get_logger().info("Resetting navigation and tracker states.")
+    def _reset_temporal_subsystems(self) -> None:
+        """Reset time-indexed trackers, EKF, hazard memory, and command buffer cleanly."""
         self.command_buffer.reset()
         self.hazard_memory.clear()
         self.recovery_controller.reset()
-        self.cmd_pub.publish(Twist())
-        self.ugv_v = 0.0
-        self.ugv_w = 0.0
         self.active_global_path = None
         self._pose_history.clear()
         self._evasion_latches.clear()
@@ -1493,7 +1587,20 @@ class InteractiveUGVNavigationNode(Node):
         self.predictor = MotionPredictor(PredictorConfig(default_horizon_s=4.5, default_dt_s=0.25))
         self.occupancy_layer = DynamicOccupancyLayer(DynamicOccupancyConfig(frame_id="odom", resolution_m=0.10))
         self.behavior_machine = BehavioralStateMachine(BehavioralConfig())
-        self.replanner = EventDrivenGlobalReplanner(GlobalReplannerConfig())
+        self.replanner = EventDrivenGlobalReplanner(GlobalReplannerConfig(), planner=self.global_planner)
+        if self.ekf is not None:
+            self.ekf.reset()
+        self._last_control_time_s = None
+        self._last_imu_time_s = None
+
+    def _on_reset_requested(self, _: Empty) -> None:
+        """Reset internal navigation state."""
+        self.get_logger().info("Resetting navigation and tracker states.")
+        self._reset_temporal_subsystems()
+        self.cmd_pub.publish(Twist())
+        self.ugv_v = 0.0
+        self.ugv_w = 0.0
+        self.last_odom_time = 0.0
         self.mission_completed = False
 
     def _generate_sensor_observation(self, t_now: float) -> List[DynamicObstacleDetection]:
@@ -1570,7 +1677,7 @@ class InteractiveUGVNavigationNode(Node):
             stop_twist = Twist()
             self.cmd_pub.publish(stop_twist)
             return
-        now_s = self.last_odom_time if self.last_odom_time > 0 else time.time()
+        now_s = self.last_odom_time if self.odom_received else time.time()
         dispatched_v, dispatched_w, status, diag = self.command_buffer.get_dispatch_command(now_s)
 
         cmd_twist = Twist()
@@ -1583,7 +1690,17 @@ class InteractiveUGVNavigationNode(Node):
         if not self.odom_received:
             return
 
-        t_now = self.last_odom_time if self.last_odom_time > 0 else time.time()
+        t_now = self.last_odom_time if self.odom_received else time.time()
+        if self._last_control_time_s is not None and t_now < self._last_control_time_s:
+            if (self._last_control_time_s - t_now) > 1.0:
+                self.get_logger().warn(
+                    f"[SIM_RESET] Control loop timestamp jumped backward ({self._last_control_time_s:.3f}s -> {t_now:.3f}s); "
+                    "resetting trackers."
+                )
+                self._reset_temporal_subsystems()
+            else:
+                t_now = self._last_control_time_s
+        self._last_control_time_s = t_now
         if self.mission_completed:
             self.command_buffer.emergency_stop(t_now, reason="MISSION_COMPLETED")
             stop_twist = Twist()
@@ -1703,7 +1820,15 @@ class InteractiveUGVNavigationNode(Node):
 
         t0 = time.perf_counter()
         detections = self._generate_sensor_observation(t_now)
-        tracked_array = self.tracker.update(detections, t_now)
+        try:
+            tracked_array = self.tracker.update(detections, t_now)
+        except ValueError as exc:
+            self.get_logger().warn(
+                f"[TRACKER] Recovering from non-monotonic timestamp ({exc}); resetting tracker."
+            )
+            self.tracker = MultiFrameTracker(TrackerConfig(target_frame="odom", use_kalman_filter=True))
+            self.predictor = MotionPredictor(PredictorConfig(default_horizon_s=4.5, default_dt_s=0.25))
+            tracked_array = self.tracker.update(detections, t_now)
         confirmed_tracks = [
             t for t in tracked_array.tracks if t.status in (TrackStatus.TRACKING, TrackStatus.DEGRADED, TrackStatus.LOST)
         ]
@@ -1928,18 +2053,36 @@ class InteractiveUGVNavigationNode(Node):
                         d_other_left = min(d_other_left, math.hypot(p_left[0] - other_tr.x, p_left[1] - other_tr.y) - other_r)
                         d_other_right = min(d_other_right, math.hypot(p_right[0] - other_tr.x, p_right[1] - other_tr.y) - other_r)
 
-                    # Clearance to 2.5D terrain hazards (steep embankments >= 28 deg, steps >= 0.12 m, ditches)
+                    # Clearance to 2.5D terrain hazards (steep embankments >= 28 deg, steps >= 0.12 m, ditches) within robot radius
                     d_terr_left = 999.0
                     d_terr_right = 999.0
                     if self.enable_2_5d_terrain:
-                        if self.world_map.is_in_bounds(p_left[0], p_left[1]):
-                            rl, cl = self.world_map.world_to_grid(p_left[0], p_left[1])
-                            if self.world_map.obstacle[rl, cl] or self.world_map.slope[rl, cl] >= 28.0 or self.world_map.height_var[rl, cl] >= 0.12:
-                                d_terr_left = 0.0
-                        if self.world_map.is_in_bounds(p_right[0], p_right[1]):
-                            rr_t, cr_t = self.world_map.world_to_grid(p_right[0], p_right[1])
-                            if self.world_map.obstacle[rr_t, cr_t] or self.world_map.slope[rr_t, cr_t] >= 28.0 or self.world_map.height_var[rr_t, cr_t] >= 0.12:
-                                d_terr_right = 0.0
+                        map_res = float(self.world_map.resolution_m)
+                        check_rad_cells = max(1, int(math.ceil(0.45 / map_res)))
+                        for cand_pt, is_left in ((p_left, True), (p_right, False)):
+                            if not self.world_map.is_in_bounds(cand_pt[0], cand_pt[1]):
+                                if is_left:
+                                    d_terr_left = 0.0
+                                else:
+                                    d_terr_right = 0.0
+                                continue
+                            rc_c, cc_c = self.world_map.world_to_grid(cand_pt[0], cand_pt[1])
+                            r_lo = max(0, rc_c - check_rad_cells)
+                            r_hi = min(self.world_map.n_rows, rc_c + check_rad_cells + 1)
+                            c_lo = max(0, cc_c - check_rad_cells)
+                            c_hi = min(self.world_map.n_cols, cc_c + check_rad_cells + 1)
+                            haz_sub = (
+                                self.world_map.obstacle[r_lo:r_hi, c_lo:c_hi]
+                                | (self.world_map.slope[r_lo:r_hi, c_lo:c_hi] >= 28.0)
+                                | (self.world_map.height_var[r_lo:r_hi, c_lo:c_hi] >= 0.12)
+                            )
+                            if np.any(haz_sub):
+                                hr, hc = np.nonzero(haz_sub)
+                                min_d = float(np.min(np.hypot((hr + r_lo) - rc_c, (hc + c_lo) - cc_c)) * map_res) - 0.35
+                                if is_left:
+                                    d_terr_left = max(0.0, min_d)
+                                else:
+                                    d_terr_right = max(0.0, min_d)
 
                     clearance_left = min(d_obs_self_left, min_boulder_left, d_other_left, d_terr_left)
                     clearance_right = min(d_obs_self_right, min_boulder_right, d_other_right, d_terr_right)
@@ -1958,11 +2101,13 @@ class InteractiveUGVNavigationNode(Node):
                         evade_offset_m = latch["offset"]
                         evade_dir = latch["dir"]
                     else:
-                        # 1. First priority: Reject any side that collides (< 0.9m) with obstacle or boulders
+                        # 1. First priority: Reject any side that collides (< 0.9m) with obstacle, boulders, or terrain walls
                         if clearance_left < 0.90 and clearance_right >= 0.90:
                             evade_dir = -1.0  # RIGHT
                         elif clearance_right < 0.90 and clearance_left >= 0.90:
                             evade_dir = 1.0   # LEFT
+                        elif max(clearance_left, clearance_right) < 0.90:
+                            evade_dir = 1.0 if clearance_left > clearance_right else -1.0
                         else:
                             # 2. Both sides are clear: Detour away from the obstacle's position relative to the PATH
                             # Obstacle on LEFT of path (d_lat_obs >= 0) -> detour RIGHT (-1.0)
@@ -1980,7 +2125,12 @@ class InteractiveUGVNavigationNode(Node):
                             "expire_s": s_obs + 3.0,
                         }
 
-                    # Compute smooth Gaussian deflection along path normal
+                    chosen_clearance = clearance_left if evade_dir > 0 else clearance_right
+                    if chosen_clearance < 0.25:
+                        # Bypass corridor itself lacks robot clearance; let DWA/Replanner arbitrate without pushing into terrain wall
+                        continue
+
+                    # Compute smooth Gaussian deflection along path normal (clamped out of any static/2.5D obstacle cell)
                     xy_mod = path_pts.copy()
                     sigma = 2.8  # Influence window ~ 14m
                     two_sigma_sq = 2.0 * sigma * sigma
@@ -2006,8 +2156,22 @@ class InteractiveUGVNavigationNode(Node):
                                 iny = itx / it_norm
                             else:
                                 inx, iny = 0.0, 1.0
-                            xy_mod[i, 0] += evade_offset_m * w * inx
-                            xy_mod[i, 1] += evade_offset_m * w * iny
+                            for scale in (1.0, 0.5, 0.0):
+                                cand_x = float(xy_mod[i, 0] + evade_offset_m * w * scale * inx)
+                                cand_y = float(xy_mod[i, 1] + evade_offset_m * w * scale * iny)
+                                if scale == 0.0 or not self.world_map.is_in_bounds(cand_x, cand_y):
+                                    xy_mod[i, 0] = cand_x
+                                    xy_mod[i, 1] = cand_y
+                                    break
+                                ri, ci = self.world_map.world_to_grid(cand_x, cand_y)
+                                r0c = max(0, ri - 3)
+                                r1c = min(self.world_map.n_rows, ri + 4)
+                                c0c = max(0, ci - 3)
+                                c1c = min(self.world_map.n_cols, ci + 4)
+                                if not np.any(self.world_map.obstacle[r0c:r1c, c0c:c1c]):
+                                    xy_mod[i, 0] = cand_x
+                                    xy_mod[i, 1] = cand_y
+                                    break
 
                     effective_path = AIPath.from_xy_array(xy_mod, frame_id="odom")
                     self.get_logger().info(
@@ -2646,6 +2810,11 @@ def main(args=None):
         if rclpy.ok():
             node.get_logger().error(f"Node exception: {e}")
     finally:
+        try:
+            if getattr(node, "async_perception_worker", None) is not None:
+                node.async_perception_worker.stop(timeout_s=1.0)
+        except Exception:
+            pass
         try:
             stop_twist = Twist()
             node.cmd_pub.publish(stop_twist)

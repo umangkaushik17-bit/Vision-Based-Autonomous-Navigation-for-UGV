@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
 source /opt/ros/jazzy/setup.bash
 
 echo "=== M1 TEST: Starting Gazebo in headless mode ==="
-gz sim -s -r /mnt/c/Users/shres/Desktop/SIH2026/simulation/worlds/demo_outdoor.sdf &
+gz sim -s -r "$REPO_ROOT/simulation/worlds/demo_outdoor.sdf" &
 GZ_PID=$!
 
 trap "kill -9 $GZ_PID 2>/dev/null || true" EXIT
@@ -31,3 +34,4 @@ echo "=== Reading UGV Odometry ==="
 timeout 2 gz topic -e -t /model/ugv_4wd/odometry -n 1 || true
 
 echo "=== M1 TEST PASSED ==="
+

@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import List, Tuple
 
 import rclpy
@@ -59,11 +60,12 @@ class NavigationVerifier(Node):
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
     # 1. Launch Gazebo headless
     print("Starting Gazebo Sim headless...")
     gz_cmd = [
         "gz", "sim", "-s", "-r",
-        "/mnt/c/Users/shres/Desktop/SIH2026/simulation/worlds/demo_outdoor.sdf",
+        str(repo_root / "simulation" / "worlds" / "demo_outdoor.sdf"),
     ]
     gz_proc = subprocess.Popen(gz_cmd)
 
@@ -74,7 +76,7 @@ def main() -> None:
     bridge_cmd = [
         "ros2", "run", "ros_gz_bridge", "parameter_bridge",
         "--ros-args", "-p",
-        "config_file:=/mnt/c/Users/shres/Desktop/SIH2026/simulation/config/bridge_params.yaml",
+        f"config_file:={repo_root / 'simulation' / 'config' / 'bridge_params.yaml'}",
     ]
     bridge_proc = subprocess.Popen(bridge_cmd)
 
@@ -84,7 +86,7 @@ def main() -> None:
     print("Starting Interactive Navigation Node...")
     nav_cmd = [
         "python3",
-        "/mnt/c/Users/shres/Desktop/SIH2026/simulation/nodes/interactive_ugv_navigation_node.py",
+        str(repo_root / "simulation" / "nodes" / "interactive_ugv_navigation_node.py"),
     ]
     nav_proc = subprocess.Popen(nav_cmd)
 

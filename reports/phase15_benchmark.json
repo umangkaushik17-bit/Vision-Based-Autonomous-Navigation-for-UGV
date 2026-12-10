@@ -12,8 +12,8 @@
     "total_collisions": 0,
     "total_rollover_violations": 0,
     "total_high_centering_events": 0,
-    "mean_astar_cpp_ms": 1.7,
-    "mean_dwa_cpp_ms": 1.15
+    "mean_astar_cpp_ms": 1.0,
+    "mean_dwa_cpp_ms": 0.68
   },
   "phase14_runs": [
     {
@@ -30,10 +30,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 0.04,
-      "astar_cpp_ms": 0.74,
-      "dwa_cpp_mean_ms": 1.03,
-      "dwa_cpp_p95_ms": 1.29
+      "map_update_ms": 0.03,
+      "astar_cpp_ms": 0.31,
+      "dwa_cpp_mean_ms": 0.98,
+      "dwa_cpp_p95_ms": 1.28
     },
     {
       "scenario_id": "SCENARIO_2_GENTLE_10DEG_SLOPE",
@@ -49,10 +49,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 0.04,
-      "astar_cpp_ms": 0.85,
-      "dwa_cpp_mean_ms": 1.03,
-      "dwa_cpp_p95_ms": 1.06
+      "map_update_ms": 0.03,
+      "astar_cpp_ms": 0.36,
+      "dwa_cpp_mean_ms": 0.81,
+      "dwa_cpp_p95_ms": 0.91
     },
     {
       "scenario_id": "SCENARIO_3_STEEP_32DEG_EMBANKMENT",
@@ -68,10 +68,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 0.04,
-      "astar_cpp_ms": 0.86,
-      "dwa_cpp_mean_ms": 0.88,
-      "dwa_cpp_p95_ms": 1.1
+      "map_update_ms": 0.03,
+      "astar_cpp_ms": 0.46,
+      "dwa_cpp_mean_ms": 0.87,
+      "dwa_cpp_p95_ms": 1.3
     },
     {
       "scenario_id": "SCENARIO_4_SEVERE_24DEG_CROSS_SLOPE",
@@ -87,10 +87,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 0.05,
-      "astar_cpp_ms": 0.72,
-      "dwa_cpp_mean_ms": 1.16,
-      "dwa_cpp_p95_ms": 1.64
+      "map_update_ms": 0.03,
+      "astar_cpp_ms": 0.51,
+      "dwa_cpp_mean_ms": 0.51,
+      "dwa_cpp_p95_ms": 0.65
     },
     {
       "scenario_id": "SCENARIO_5_STEP_18CM_BOULDER_FIELD",
@@ -106,10 +106,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 0.04,
-      "astar_cpp_ms": 0.85,
-      "dwa_cpp_mean_ms": 1.15,
-      "dwa_cpp_p95_ms": 1.37
+      "map_update_ms": 0.03,
+      "astar_cpp_ms": 0.47,
+      "dwa_cpp_mean_ms": 0.52,
+      "dwa_cpp_p95_ms": 0.66
     },
     {
       "scenario_id": "SCENARIO_6_UNDULATING_12DEG_HILLS",
@@ -125,10 +125,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 1.15,
-      "map_update_ms": 0.03,
-      "astar_cpp_ms": 0.84,
-      "dwa_cpp_mean_ms": 0.92,
-      "dwa_cpp_p95_ms": 1.13
+      "map_update_ms": 0.04,
+      "astar_cpp_ms": 0.59,
+      "dwa_cpp_mean_ms": 0.42,
+      "dwa_cpp_p95_ms": 0.53
     },
     {
       "scenario_id": "SCENARIO_7_COMPOUND_OUTDOOR_DYNAMIC",
@@ -144,10 +144,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 0.05,
-      "astar_cpp_ms": 0.93,
-      "dwa_cpp_mean_ms": 2.15,
-      "dwa_cpp_p95_ms": 2.59
+      "map_update_ms": 0.12,
+      "astar_cpp_ms": 0.37,
+      "dwa_cpp_mean_ms": 1.0,
+      "dwa_cpp_p95_ms": 1.07
     }
   ],
   "phase15_runs": [
@@ -165,10 +165,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 8.95,
-      "astar_cpp_ms": 0.8,
-      "dwa_cpp_mean_ms": 1.02,
-      "dwa_cpp_p95_ms": 1.19
+      "map_update_ms": 4.4,
+      "astar_cpp_ms": 0.35,
+      "dwa_cpp_mean_ms": 0.84,
+      "dwa_cpp_p95_ms": 1.02
     },
     {
       "scenario_id": "SCENARIO_2_GENTLE_10DEG_SLOPE",
@@ -184,10 +184,10 @@
       "detour_ratio": 1.0,
       "mean_velocity_mps": 0.633,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 9.31,
-      "astar_cpp_ms": 1.41,
-      "dwa_cpp_mean_ms": 0.87,
-      "dwa_cpp_p95_ms": 1.0
+      "map_update_ms": 4.36,
+      "astar_cpp_ms": 0.76,
+      "dwa_cpp_mean_ms": 0.78,
+      "dwa_cpp_p95_ms": 0.96
     },
     {
       "scenario_id": "SCENARIO_3_STEEP_32DEG_EMBANKMENT",
@@ -203,10 +203,10 @@
       "detour_ratio": 1.284,
       "mean_velocity_mps": 0.634,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 9.54,
-      "astar_cpp_ms": 2.54,
-      "dwa_cpp_mean_ms": 1.3,
-      "dwa_cpp_p95_ms": 1.57
+      "map_update_ms": 5.05,
+      "astar_cpp_ms": 1.5,
+      "dwa_cpp_mean_ms": 0.64,
+      "dwa_cpp_p95_ms": 0.8
     },
     {
       "scenario_id": "SCENARIO_4_SEVERE_24DEG_CROSS_SLOPE",
@@ -222,10 +222,10 @@
       "detour_ratio": 1.181,
       "mean_velocity_mps": 0.635,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 8.04,
-      "astar_cpp_ms": 0.9,
-      "dwa_cpp_mean_ms": 1.01,
-      "dwa_cpp_p95_ms": 1.17
+      "map_update_ms": 5.42,
+      "astar_cpp_ms": 0.65,
+      "dwa_cpp_mean_ms": 0.49,
+      "dwa_cpp_p95_ms": 0.62
     },
     {
       "scenario_id": "SCENARIO_5_STEP_18CM_BOULDER_FIELD",
@@ -241,10 +241,10 @@
       "detour_ratio": 1.236,
       "mean_velocity_mps": 0.638,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 8.03,
-      "astar_cpp_ms": 1.65,
-      "dwa_cpp_mean_ms": 1.24,
-      "dwa_cpp_p95_ms": 1.54
+      "map_update_ms": 4.85,
+      "astar_cpp_ms": 1.06,
+      "dwa_cpp_mean_ms": 0.53,
+      "dwa_cpp_p95_ms": 0.67
     },
     {
       "scenario_id": "SCENARIO_6_UNDULATING_12DEG_HILLS",
@@ -260,10 +260,10 @@
       "detour_ratio": 1.013,
       "mean_velocity_mps": 0.626,
       "ipm_projection_drift_m": 0.0707,
-      "map_update_ms": 8.49,
-      "astar_cpp_ms": 1.98,
-      "dwa_cpp_mean_ms": 0.92,
-      "dwa_cpp_p95_ms": 1.11
+      "map_update_ms": 6.3,
+      "astar_cpp_ms": 1.44,
+      "dwa_cpp_mean_ms": 0.43,
+      "dwa_cpp_p95_ms": 0.63
     },
     {
       "scenario_id": "SCENARIO_7_COMPOUND_OUTDOOR_DYNAMIC",
@@ -279,10 +279,10 @@
       "detour_ratio": 1.287,
       "mean_velocity_mps": 0.492,
       "ipm_projection_drift_m": 0.0,
-      "map_update_ms": 9.44,
-      "astar_cpp_ms": 2.64,
-      "dwa_cpp_mean_ms": 1.69,
-      "dwa_cpp_p95_ms": 2.07
+      "map_update_ms": 5.43,
+      "astar_cpp_ms": 1.24,
+      "dwa_cpp_mean_ms": 1.03,
+      "dwa_cpp_p95_ms": 1.27
     }
   ]
 }

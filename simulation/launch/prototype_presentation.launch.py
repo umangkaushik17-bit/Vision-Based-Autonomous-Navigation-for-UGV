@@ -181,10 +181,10 @@ def generate_launch_description() -> LaunchDescription:
 
     # Resolve Display & Resource paths for WSLg / Linux
     display_val = os.environ.get("DISPLAY", ":0") or ":0"
+    uid_runtime = f"/run/user/{os.getuid()}" if hasattr(os, "getuid") else "/run/user/1000"
     xdg_runtime = (
-        "/run/user/1000"
-        if os.path.isdir("/run/user/1000")
-        else os.environ.get("XDG_RUNTIME_DIR", "/mnt/wslg/runtime-dir")
+        os.environ.get("XDG_RUNTIME_DIR")
+        or (uid_runtime if os.path.isdir(uid_runtime) else "/mnt/wslg/runtime-dir")
     )
     resource_path = (
         f"{pkg_dir}/worlds:{pkg_dir}/models:{pkg_dir}/models/outdoor_assets:"

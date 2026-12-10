@@ -1,0 +1,52 @@
+{
+  "test_samples": 28,
+  "baseline_metrics": {
+    "pixel_accuracy": 0.2889393028846154,
+    "iou_safe": 0.2548823618522765,
+    "iou_unknown": 0.061342966513437326,
+    "iou_unsafe": 0.0,
+    "mIoU": 0.10540844278857127,
+    "false_safe_pixel_ratio": 1.0,
+    "false_unsafe_ratio": 5.152368414951143e-06,
+    "unsafe_recall": 0.0,
+    "traversable_precision": 0.2592184201528063,
+    "unknown_ratio": 0.0616683360042735
+  },
+  "dl_overall_metrics": {
+    "pixel_accuracy": 0.9982003348214286,
+    "iou_safe": 0.9896126545833105,
+    "iou_unknown": 0.9980852981975938,
+    "iou_unsafe": 0.9553424310279268,
+    "mIoU": 0.9810134612696103,
+    "false_safe_pixel_ratio": 0.022091026191498497,
+    "false_unsafe_ratio": 0.00028226393132547653,
+    "unsafe_recall": 0.9708887934735938,
+    "traversable_precision": 0.9900871279670397,
+    "unknown_ratio": 0.83154296875
+  },
+  "synthetic_metrics": {
+    "pixel_accuracy": 0.9970928485576923,
+    "iou_safe": 0.9896126545833105,
+    "iou_unknown": 0.9964719254064229,
+    "iou_unsafe": 0.9553424310279268,
+    "mIoU": 0.9804756703392202,
+    "false_safe_pixel_ratio": 0.022091026191498497,
+    "false_unsafe_ratio": 0.00028226393132547653,
+    "unsafe_recall": 0.9708887934735938,
+    "traversable_precision": 0.9900871279670397,
+    "unknown_ratio": 0.7278771033653846
+  },
+  "own_real_metrics": {
+    "pixel_accuracy": 1.0,
+    "iou_safe": 1.0,
+    "iou_unknown": 1.0,
+    "iou_unsafe": 1.0,
+    "mIoU": 1.0,
+    "false_safe_pixel_ratio": 0.0,
+    "false_unsafe_ratio": 0.0,
+    "unsafe_recall": 1.0,
+    "traversable_precision": 0.0,
+    "unknown_ratio": 1.0
+  },
+  "domain_gap_mIoU": -0.01952432966077977
+}

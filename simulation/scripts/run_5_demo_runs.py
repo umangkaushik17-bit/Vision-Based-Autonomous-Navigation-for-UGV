@@ -18,6 +18,7 @@ import math
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Any, Dict, List
 
 import rclpy
@@ -235,22 +236,23 @@ def run_single_demo(node: DemoAuditNode, run_id: int) -> Dict[str, Any]:
 
 def main() -> None:
     print("=== Launching Gazebo, Bridge, and Navigation Node for 5-Run Audit ===")
+    repo_root = Path(__file__).resolve().parents[2]
     gz_proc = subprocess.Popen([
         "gz", "sim", "-s", "-r",
-        "/mnt/c/Users/shres/Desktop/SIH2026/simulation/worlds/demo_outdoor.sdf",
+        str(repo_root / "simulation" / "worlds" / "demo_outdoor.sdf"),
     ])
     time.sleep(3.0)
 
     bridge_proc = subprocess.Popen([
         "ros2", "run", "ros_gz_bridge", "parameter_bridge",
         "--ros-args", "-p",
-        "config_file:=/mnt/c/Users/shres/Desktop/SIH2026/simulation/config/bridge_params.yaml",
+        f"config_file:={repo_root / 'simulation' / 'config' / 'bridge_params.yaml'}",
     ])
     time.sleep(3.0)
 
     nav_proc = subprocess.Popen([
         "python3",
-        "/mnt/c/Users/shres/Desktop/SIH2026/simulation/nodes/interactive_ugv_navigation_node.py",
+        str(repo_root / "simulation" / "nodes" / "interactive_ugv_navigation_node.py"),
     ])
     time.sleep(3.0)
 
